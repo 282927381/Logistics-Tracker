@@ -1,0 +1,8 @@
+[{
+    "step_title": "Logistics Tracker",
+    "items": [{
+        "desc": "Express logistics tracking system."
+    },{
+        "desc": "After installation, open <b>http://NAS-IP:3000</b> in your browser to use it."
+    }]
+}]

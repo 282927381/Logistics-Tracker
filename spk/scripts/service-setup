@@ -1,0 +1,66 @@
+#!/bin/sh
+
+### Generic variables and functions
+### -------------------------------
+
+if [ -z "${SYNOPKG_PKGNAME}" ] || [ -z "${SYNOPKG_DSM_VERSION_MAJOR}" ]; then
+  echo "Error: Environment variables are not set." 1>&2;
+  echo "Please run me using synopkg instead. Example: \"synopkg start [packagename]\"" 1>&2;
+  exit 1
+fi
+
+USER="sc-logistics-tracker"
+EFF_USER="sc-logistics-tracker"
+
+# Service port
+SERVICE_PORT="3000"
+
+# start-stop-status 将 stdout/stderr 重定向到 LOG_FILE
+LOG_FILE="${SYNOPKG_PKGVAR}/${SYNOPKG_PKGNAME}.log"
+PID_FILE="${SYNOPKG_PKGVAR}/${SYNOPKG_PKGNAME}.pid"
+
+### Package specific variables and functions
+### ----------------------------------------
+
+# 数据目录写到可写的 PKGVAR（target 只读）
+export LOGISTICS_DATA_DIR="${SYNOPKG_PKGVAR}/data"
+# 端口
+export PORT="${SERVICE_PORT}"
+# 无图形界面，关闭自动打开浏览器
+export AUTO_OPEN="0"
+
+# 检测 python3：优先 SynoCommunity 的 Python 包，回退到 DSM 内置 python3
+PYTHON=""
+for _p in \
+    "/var/packages/python314/target/bin/python3" \
+    "/var/packages/python312/target/bin/python3" \
+    "/var/packages/python311/target/bin/python3" \
+    "/var/packages/python310/target/bin/python3" \
+    "/usr/bin/python3" \
+    "/usr/local/bin/python3"; do
+    if [ -x "${_p}" ]; then
+        PYTHON="${_p}"
+        break
+    fi
+done
+if [ -z "${PYTHON}" ]; then
+    echo "Error: python3 not found. Please install a Python 3 package first." 1>&2
+    exit 1
+fi
+
+SERVICE_COMMAND="${PYTHON} ${SYNOPKG_PKGDEST}/server.py"
+SVC_WRITE_PID=y
+SVC_BACKGROUND=y
+SVC_CWD="${SYNOPKG_PKGDEST}"
+HOME="${SYNOPKG_PKGVAR}"
+
+# 启动前 / 安装后确保数据目录存在
+service_prestart ()
+{
+    mkdir -p "${SYNOPKG_PKGVAR}/data"
+}
+
+service_postinst ()
+{
+    mkdir -p "${SYNOPKG_PKGVAR}/data"
+}

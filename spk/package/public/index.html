@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>快递物流查询</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --text: #1f2733;
+    --muted: #8a94a6;
+    --line: #e8ecf2;
+    --primary: #2f6bff;
+    --primary-soft: #eaf0ff;
+    --green: #16a34a;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --gray: #94a3b8;
+    --radius: 14px;
+    --shadow: 0 4px 20px rgba(30, 60, 120, 0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { text-align: center; padding: 12px 0 20px; }
+  header h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.5px; }
+  header p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .badge-mock {
+    display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px;
+    background: #fff7e6; color: #b45309; font-size: 12px; border: 1px solid #fde8c4;
+  }
+  .admin-link { color: var(--primary); text-decoration: none; }
+  .admin-link:hover { text-decoration: underline; }
+
+  .query-card {
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 18px 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  }
+  .query-card input {
+    flex: 1 1 200px; min-width: 0; padding: 11px 14px; border: 1px solid var(--line);
+    border-radius: 10px; font-size: 15px; outline: none; transition: border-color .15s;
+  }
+  .query-card input:focus { border-color: var(--primary); }
+  .query-card input[type="tel"] { flex: 0 1 150px; min-width: 120px; }
+  .query-card select {
+    flex: 0 0 auto; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+    font-size: 14px; background: #fff; color: var(--text); outline: none; cursor: pointer;
+  }
+  .btn {
+    flex: 0 0 auto; padding: 11px 22px; border: none; border-radius: 10px; cursor: pointer;
+    font-size: 15px; font-weight: 600; background: var(--primary); color: #fff; transition: opacity .15s;
+  }
+  .btn:hover { opacity: .9; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--muted); font-weight: 500; }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 4px 0; min-height: 18px; }
+
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 16px; overflow: hidden; }
+
+  /* 状态大卡 */
+  .status-head { display: flex; align-items: center; gap: 14px; padding: 20px; }
+  .status-icon {
+    width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center;
+    justify-content: center; font-size: 28px; flex: 0 0 auto;
+  }
+  .status-meta { flex: 1; min-width: 0; }
+  .status-title { font-size: 18px; font-weight: 700; }
+  .status-sub { color: var(--muted); font-size: 13px; margin-top: 2px; word-break: break-all; }
+  .status-tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+
+  .progress { display: flex; padding: 0 20px 20px; gap: 6px; }
+  .progress .seg { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .progress .seg.done { background: var(--primary); }
+  .progress .seg.warn { background: var(--red); }
+
+  /* 轨迹时间轴 */
+  .trace-list { padding: 4px 20px 20px; }
+  .trace-item { position: relative; padding: 0 0 22px 26px; border-left: 2px solid var(--line); }
+  .trace-item:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .trace-item .dot {
+    position: absolute; left: -8px; top: 2px; width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--gray);
+  }
+  .trace-item.latest .dot { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+  .trace-item.done .dot { border-color: var(--green); }
+  .trace-item.warn .dot { border-color: var(--red); }
+  .trace-item .t-time { font-size: 12px; color: var(--muted); }
+  .trace-item .t-status { font-size: 14px; font-weight: 600; margin: 2px 0; }
+  .trace-item.latest .t-status { color: var(--primary); }
+  .trace-item .t-context { font-size: 13px; color: #4b5563; word-break: break-all; }
+  .trace-item .t-area { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 14px; }
+
+  /* 历史列表 */
+  .section-title {
+    display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px;
+  }
+  .section-title h2 { font-size: 15px; font-weight: 700; }
+  .section-title .btn-ghost { font-size: 13px; padding: 4px 8px; }
+  .history-item {
+    display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+    border-top: 1px solid var(--line); cursor: pointer; transition: background .12s;
+  }
+  .history-item:hover { background: #f8fafd; }
+  .history-item .h-icon {
+    width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center;
+    justify-content: center; font-size: 20px; flex: 0 0 auto; background: var(--primary-soft);
+  }
+  .history-item .h-main { flex: 1; min-width: 0; }
+  .history-item .h-num { font-size: 14px; font-weight: 600; word-break: break-all; }
+  .history-item .h-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .history-item .h-state { font-size: 13px; font-weight: 600; flex: 0 0 auto; }
+  .history-item .h-del {
+    flex: 0 0 auto; border: none; background: none; color: var(--muted); cursor: pointer;
+    font-size: 16px; padding: 4px 6px; border-radius: 8px;
+  }
+  .history-item .h-del:hover { color: var(--red); background: #fee2e2; }
+
+  .state-0 { color: #2563eb; } .state-1 { color: #0891b2; } .state-2 { color: var(--orange); }
+  .state-3 { color: var(--green); } .state-4 { color: var(--red); } .state-5 { color: var(--gray); }
+  .bg-state-0 { background: #dbeafe; } .bg-state-1 { background: #cffafe; } .bg-state-2 { background: #fef3c7; }
+  .bg-state-3 { background: #dcfce7; } .bg-state-4 { background: #fee2e2; } .bg-state-5 { background: #e2e8f0; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(20px);
+    background: #1f2733; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: all .25s; z-index: 99; max-width: 80vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 520px) {
+    .query-card { flex-direction: column; align-items: stretch; }
+    .query-card .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>📦 快递物流查询</h1>
+      <p>输入快递单号，一键追踪包裹轨迹 · <a class="admin-link" href="/admin.html">后台管理</a></p>
+      <span id="mockBadge" class="badge-mock" style="display:none">当前为演示数据（未配置物流平台 Key）</span>
+    </header>
+
+    <div class="query-card">
+      <input id="number" type="text" placeholder="请输入快递单号" autocomplete="off" spellcheck="false">
+      <select id="company"><option value="">自动识别</option></select>
+      <input id="phone" type="tel" placeholder="手机尾号（可选）" maxlength="4" autocomplete="off" inputmode="numeric">
+      <button class="btn" id="search">查 询</button>
+    </div>
+    <div class="hint" id="hint"></div>
+
+    <section class="card" id="result" style="display:none">
+      <div class="status-head">
+        <div class="status-icon" id="statusIcon">📦</div>
+        <div class="status-meta">
+          <div class="status-title" id="statusTitle">-</div>
+          <div class="status-sub" id="statusSub">-</div>
+        </div>
+        <span class="status-tag" id="statusTag"></span>
+      </div>
+      <div class="progress" id="progress"></div>
+      <div class="trace-list" id="traceList"></div>
+    </section>
+
+    <section class="card" id="historyCard" style="display:none">
+      <div class="section-title">
+        <h2>查询历史</h2>
+        <button class="btn-ghost" id="clearBtn">清空</button>
+      </div>
+      <div id="historyList"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const STATE_TEXT = { 0: '在途', 1: '已揽收', 2: '派送中', 3: '已签收', 4: '疑难件', 5: '退件' };
+const STATE_ICON = { 0: '🚚', 1: '📦', 2: '🛵', 3: '✅', 4: '⚠️', 5: '↩️' };
+
+let companiesList = [];
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  let data;
+  try { data = await res.json(); } catch (e) { data = {}; }
+  if (!res.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+// 简化的单号前缀识别（前端即时提示）
+function localIdentify(num) {
+  const n = String(num || '').trim().toUpperCase();
+  if (/^SF\d+/i.test(n)) return '顺丰速运';
+  if (/^YT\d+/i.test(n)) return '圆通速递';
+  if (/^JT\d+/i.test(n)) return '极兔速递';
+  if (/^JD\d+/i.test(n)) return '京东物流';
+  if (/^DPK\d+/i.test(n)) return '德邦快递';
+  if (/^(EA|EB|EK|EL|SA|SB)\d+CN$/i.test(n)) return '邮政 EMS';
+  if (/^77\d+/.test(n)) return '申通快递';
+  if (/^(75|78|68)\d+/.test(n)) return '中通快递';
+  return null;
+}
+
+async function loadCompanies() {
+  try {
+    const { data } = await api('/api/companies');
+    companiesList = data || [];
+    const sel = $('company');
+    companiesList.forEach((c) => {
+      const o = document.createElement('option');
+      o.value = c.code;
+      o.textContent = c.name;
+      sel.appendChild(o);
+    });
+  } catch (e) { /* 忽略 */ }
+}
+
+async function loadHistory() {
+  try {
+    const { data } = await api('/api/orders');
+    renderHistory(data || []);
+  } catch (e) { renderHistory([]); }
+}
+
+function renderHistory(orders) {
+  const card = $('historyCard');
+  const list = $('historyList');
+  if (!orders.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  list.innerHTML = orders.map((o) => `
+    <div class="history-item" data-id="${esc(o.id)}" data-num="${esc(o.number)}">
+      <div class="h-icon bg-state-${o.state ?? 0}">${STATE_ICON[o.state] || '📦'}</div>
+      <div class="h-main">
+        <div class="h-num">${esc(o.number)}</div>
+        <div class="h-meta">${esc(o.company || '快递')}${o.isMock ? ' · 演示' : ''}${o.phone ? ' · 尾号' + esc(o.phone) : ''} · ${esc(fmtRel(o.updatedAt))}</div>
+      </div>
+      <div class="h-state state-${o.state ?? 0}">${esc(o.stateText || STATE_TEXT[o.state] || '')}</div>
+      <button class="h-del" title="删除">×</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.history-item').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.h-del')) return;
+      const num = el.dataset.num;
+      const order = orders.find((o) => o.id === el.dataset.id);
+      // 回填单号与手机尾号，自动识别后重查
+      $('number').value = num;
+      $('company').value = '';
+      $('phone').value = (order && order.phone) || '';
+      doQuery(num, '', (order && order.phone) || '');
+    });
+    el.querySelector('.h-del').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await deleteOrder(el.dataset.id);
+    });
+  });
+}
+
+function fmtRel(iso) {
+  if (!iso) return '';
+  const t = new Date(iso);
+  const diff = Date.now() - t.getTime();
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+  const p = (n) => (n < 10 ? '0' + n : n);
+  return `${t.getMonth()+1}/${t.getDate()} ${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+
+function renderResult(o) {
+  $('result').style.display = 'block';
+  $('statusIcon').textContent = STATE_ICON[o.state] || '📦';
+  $('statusIcon').className = 'status-icon bg-state-' + (o.state ?? 0);
+  $('statusTitle').textContent = o.stateText || STATE_TEXT[o.state] || '在途';
+  $('statusSub').textContent = `${o.company || '快递'} · ${o.number}`;
+  const tag = $('statusTag');
+  tag.textContent = o.isMock ? '演示数据' : (o.provider === 'kuaidi100' ? '快递100' : o.provider === 'kdniao' ? '快递鸟' : o.provider || '');
+  tag.className = 'status-tag state-' + (o.state ?? 0);
+  tag.style.background = o.isMock ? '#fff7e6' : 'var(--primary-soft)';
+  tag.style.color = o.isMock ? '#b45309' : 'var(--primary)';
+
+  renderProgress(o.state);
+  renderTraces(o.traces || []);
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderProgress(state) {
+  const segs = ['已揽收', '运输中', '派送中', '已签收'];
+  const isProblem = state === 4 || state === 5;
+  let done = 0;
+  if (state === 1) done = 1;
+  else if (state === 0) done = 2;
+  else if (state === 2) done = 3;
+  else if (state === 3) done = 4;
+  else if (state === 5) done = 0; // 退件特殊
+
+  $('progress').innerHTML = segs.map((s, i) => {
+    let cls = 'seg';
+    if (isProblem) cls += ' warn';
+    else if (i < done) cls += ' done';
+    return `<div class="${cls}" title="${s}"></div>`;
+  }).join('');
+}
+
+function renderTraces(traces) {
+  const list = $('traceList');
+  if (!traces.length) {
+    list.innerHTML = '<div class="empty">暂无轨迹信息</div>';
+    return;
+  }
+  list.innerHTML = traces.map((t, i) => {
+    const latest = i === 0;
+    const done = /签收|妥投|已完成|完成/.test(t.status) || /签收|妥投|已完成/.test(t.context);
+    const warn = /异常|退回|问题|退件|疑难/.test(t.status) || /异常|退回|问题|退件|疑难/.test(t.context);
+    const cls = latest ? 'latest' : (done ? 'done' : (warn ? 'warn' : ''));
+    return `
+      <div class="trace-item ${cls}">
+        <span class="dot"></span>
+        <div class="t-time">${esc(t.time)}</div>
+        ${t.status ? `<div class="t-status">${esc(t.status)}</div>` : ''}
+        <div class="t-context">${esc(t.context || '')}</div>
+        ${t.area ? `<div class="t-area">${esc(t.area)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+async function doQuery(number, companyCode, phone) {
+  const btn = $('search');
+  btn.disabled = true;
+  btn.textContent = '查询中…';
+  try {
+    const { data } = await api('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ number, companyCode: companyCode || '', phone: phone || '' }),
+    });
+    renderResult(data);
+    loadHistory();
+    if (data.isMock) toast('当前为演示数据（未配置物流平台 Key）');
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '查 询';
+  }
+}
+
+async function deleteOrder(id) {
+  try {
+    const { data } = await api('/api/orders?id=' + encodeURIComponent(id), { method: 'DELETE' });
+    renderHistory(data || []);
+    toast('已删除');
+  } catch (e) { toast(e.message); }
+}
+
+async function clearOrders() {
+  if (!confirm('确定清空全部查询历史吗？')) return;
+  try {
+    await api('/api/orders/clear', { method: 'POST' });
+    renderHistory([]);
+    toast('已清空');
+  } catch (e) { toast(e.message); }
+}
+
+// 事件绑定
+$('search').addEventListener('click', () => {
+  const num = $('number').value.trim();
+  if (!num) { toast('请输入快递单号'); return; }
+  doQuery(num, $('company').value, $('phone').value.trim());
+});
+$('number').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('search').click();
+});
+$('number').addEventListener('input', () => {
+  const c = localIdentify($('number').value);
+  $('hint').textContent = c ? `识别为：${c}` : '';
+});
+$('clearBtn').addEventListener('click', clearOrders);
+
+// 初始化
+loadCompanies();
+loadHistory();
+loadStatus();
+
+async function loadStatus() {
+  try {
+    const { data } = await api('/api/status');
+    if (data.isMock) $('mockBadge').style.display = 'inline-block';
+  } catch (e) { /* 忽略 */ }
+}
+</script>
+</body>
+</html>

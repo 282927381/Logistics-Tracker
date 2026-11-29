@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后台管理 · 快递物流查询</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --text: #1f2733; --muted: #8a94a6; --line: #e8ecf2;
+    --primary: #2f6bff; --primary-soft: #eaf0ff; --green: #16a34a; --orange: #f59e0b;
+    --red: #ef4444; --gray: #94a3b8; --radius: 14px; --shadow: 0 4px 20px rgba(30,60,120,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 20px; }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header a { color: var(--primary); text-decoration: none; font-size: 14px; }
+
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-top: 16px; }
+  .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  .card h2 .sub { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+
+  .status-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat { flex: 1 1 140px; background: #f8fafd; border-radius: 12px; padding: 14px; text-align: center; }
+  .stat .v { font-size: 20px; font-weight: 700; }
+  .stat .k { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.mock .v { color: var(--orange); } .stat.real .v { color: var(--green); }
+
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 6px; font-weight: 500; }
+  .field label .tag { margin-left: 6px; font-size: 11px; padding: 1px 8px; border-radius: 6px; font-weight: 500; }
+  .tag.ok { background: #dcfce7; color: var(--green); }
+  .tag.no { background: #fee2e2; color: var(--red); }
+  .field input, .field select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    font-size: 14px; outline: none; transition: border-color .15s; background: #fff; color: var(--text);
+  }
+  .field input:focus, .field select:focus { border-color: var(--primary); }
+
+  .radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+  .radio-group label {
+    flex: 1 1 0; min-width: 90px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 14px; transition: all .15s;
+  }
+  .radio-group input { display: none; }
+  .radio-group label.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+  .actions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn { padding: 11px 22px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; transition: opacity .15s; }
+  .btn-primary { background: var(--primary); color: #fff; flex: 1; }
+  .btn-primary:hover { opacity: .9; }
+  .btn-ghost { background: #fff; color: var(--muted); border: 1px solid var(--line); }
+  .btn-ghost:hover { color: var(--red); border-color: var(--red); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .test-row { display: flex; gap: 10px; }
+  .test-row input { flex: 1; }
+  .test-result { margin-top: 14px; padding: 14px; border-radius: 10px; background: #f8fafd; font-size: 13px; display: none; }
+  .test-result.show { display: block; }
+  .test-result .ok { color: var(--green); font-weight: 600; }
+  .test-result .err { color: var(--red); font-weight: 600; }
+  .test-result .mock { color: var(--orange); font-weight: 600; }
+  .test-result .detail { color: #4b5563; margin-top: 6px; word-break: break-all; }
+
+  .gate { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .gate-box { background: #fff; border-radius: 16px; padding: 28px 24px; width: 340px; max-width: 90vw; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .gate-box h2 { font-size: 17px; margin-bottom: 16px; }
+  .gate-box input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; outline: none; margin-bottom: 12px; text-align: center; letter-spacing: 2px; }
+  .gate-box input:focus { border-color: var(--primary); }
+  .gate-box .btn { width: 100%; }
+  .gate-err { color: var(--red); font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(20px); background: #1f2733; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 99; max-width: 80vw; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 520px) { .radio-group label { min-width: 80px; } }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>⚙️ 后台管理</h1>
+      <a href="/">← 返回查询页</a>
+    </header>
+
+    <div class="card">
+      <h2>系统状态</h2>
+      <div class="status-grid" id="statusGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>默认查询平台<span class="sub">查询时优先使用的物流平台</span></h2>
+      <div class="radio-group" id="providerRadios">
+        <label data-v="uapis"><input type="radio" name="provider">UAPI</label>
+        <label data-v="kuaidi100"><input type="radio" name="provider">快递100</label>
+        <label data-v="kdniao"><input type="radio" name="provider">快递鸟</label>
+        <label data-v="mock"><input type="radio" name="provider">模拟数据</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>快递100<span class="sub" id="k100Tag"></span></h2>
+      <div class="field">
+        <label>customer（公司编号）</label>
+        <input id="k100customer" type="text" placeholder="例如 1234567" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>key（授权密钥）</label>
+        <input id="k100key" type="password" placeholder="未配置" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>快递鸟<span class="sub" id="kdniaoTag"></span></h2>
+      <div class="field">
+        <label>EBusinessID（电商 ID）</label>
+        <input id="kdniaoEid" type="text" placeholder="例如 1234567" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>AppKey</label>
+        <input id="kdniaoKey" type="password" placeholder="未配置" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>UAPI<span class="sub" id="uapisTag"></span></h2>
+      <div class="field">
+        <label>API Key（可选，留空则访客模式）</label>
+        <input id="uapisKey" type="password" placeholder="未配置（访客模式）" autocomplete="off">
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">无需 Key 也可用（访客积分有额度限制）；到 uapis.cn 注册后在控制台创建 Key，填入可提升额度与稳定性。</p>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="saveBtn">保存配置</button>
+      <button class="btn btn-ghost" id="resetBtn">重置</button>
+    </div>
+
+    <div class="card">
+      <h2>访问口令<span class="sub" id="pwdTag"></span></h2>
+      <div class="field">
+        <label>管理员口令（设置后，管理接口需口令访问）</label>
+        <input id="adminPwdInput" type="password" placeholder="设置访问口令" autocomplete="off">
+      </div>
+      <div class="actions" style="margin-top:14px">
+        <button class="btn btn-primary" id="pwdSaveBtn">保存口令</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>测试查询<span class="sub">保存后用当前配置试查一个单号</span></h2>
+      <div class="test-row">
+        <input id="testNum" type="text" placeholder="输入测试快递单号" autocomplete="off" spellcheck="false">
+        <button class="btn btn-primary" id="testBtn" style="flex:0 0 auto">测试</button>
+      </div>
+      <div class="test-result" id="testResult"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="gate" id="gate" style="display:none">
+    <div class="gate-box">
+      <h2>🔒 需要访问口令</h2>
+      <input id="gatePwd" type="password" placeholder="请输入管理员口令" autocomplete="off">
+      <button class="btn btn-primary" id="gateBtn">进入</button>
+      <p class="gate-err" id="gateErr"></p>
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const PROVIDER_NAME = { kuaidi100: '快递100', kdniao: '快递鸟', uapis: 'UAPI', mock: '模拟数据' };
+
+let adminPwd = sessionStorage.getItem('adminPwd') || '';
+
+async function api(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({}, opts.headers || {});
+  if (adminPwd) opts.headers['X-Admin-Password'] = adminPwd;
+  const res = await fetch(path, opts);
+  let data; try { data = await res.json(); } catch (e) { data = {}; }
+  if (!res.ok) {
+    const err = new Error(data.error || '请求失败');
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function renderStatus(d) {
+  const real = d.activeProvider !== 'mock';
+  $('statusGrid').innerHTML = `
+    <div class="stat ${real ? 'real' : 'mock'}">
+      <div class="v">${esc(PROVIDER_NAME[d.activeProvider] || d.activeProvider)}</div>
+      <div class="k">当前生效平台</div>
+    </div>
+    <div class="stat"><div class="v">${d.orderCount ?? 0}</div><div class="k">历史订单数</div></div>
+    <div class="stat"><div class="v">${esc(PROVIDER_NAME[d.defaultProvider] || d.defaultProvider)}</div><div class="k">默认平台</div></div>
+  `;
+}
+
+function renderConfig(d) {
+  const p = d.providers || {};
+  // 默认平台 radio
+  document.querySelectorAll('#providerRadios label').forEach((el) => {
+    el.classList.toggle('active', el.dataset.v === d.defaultProvider);
+  });
+
+  const k100 = p.kuaidi100 || {};
+  $('k100customer').value = k100.customer || '';
+  $('k100key').value = '';
+  $('k100key').placeholder = k100.hasKey ? '已配置（留空保持不变）' : '未配置';
+  $('k100Tag').textContent = k100.hasKey ? '· 已配置' : '· 未配置';
+  $('k100Tag').style.color = k100.hasKey ? 'var(--green)' : 'var(--muted)';
+
+  const kd = p.kdniao || {};
+  $('kdniaoEid').value = kd.eBusinessId || '';
+  $('kdniaoKey').value = '';
+  $('kdniaoKey').placeholder = kd.hasKey ? '已配置（留空保持不变）' : '未配置';
+  $('kdniaoTag').textContent = kd.hasKey ? '· 已配置' : '· 未配置';
+  $('kdniaoTag').style.color = kd.hasKey ? 'var(--green)' : 'var(--muted)';
+
+  const ua = p.uapis || {};
+  $('uapisKey').value = '';
+  $('uapisKey').placeholder = ua.hasKey ? '已配置（留空保持不变）' : '未配置（访客模式）';
+  $('uapisTag').textContent = ua.hasKey ? '· 已配置 Key' : '· 访客模式';
+  $('uapisTag').style.color = ua.hasKey ? 'var(--green)' : 'var(--muted)';
+}
+
+async function loadConfig() {
+  try {
+    const { data } = await api('/api/admin/config');
+    hideGate();
+    renderStatus(data);
+    renderConfig(data);
+    renderPassword(data);
+  } catch (e) {
+    if (e.status === 401) showGate();
+    else toast(e.message);
+  }
+}
+
+function renderPassword(d) {
+  $('pwdTag').textContent = d.hasPassword ? '已设置' : '未设置';
+  $('pwdTag').style.color = d.hasPassword ? 'var(--green)' : 'var(--muted)';
+  $('adminPwdInput').value = '';
+  $('adminPwdInput').placeholder = d.hasPassword ? '输入新口令（留空不改）' : '设置访问口令';
+}
+
+function showGate() { $('gate').style.display = 'flex'; }
+function hideGate() { $('gate').style.display = 'none'; }
+
+async function savePassword() {
+  const v = $('adminPwdInput').value.trim();
+  if (!v) { toast('请输入新口令'); return; }
+  const btn = $('pwdSaveBtn'); btn.disabled = true;
+  try {
+    await api('/api/admin/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminPassword: v }),
+    });
+    adminPwd = v;
+    sessionStorage.setItem('adminPwd', v);
+    toast('口令已保存');
+    loadConfig();
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function saveConfig() {
+  const btn = $('saveBtn'); btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    const defaultProvider = document.querySelector('#providerRadios label.active').dataset.v;
+    const body = {
+      defaultProvider,
+      providers: {
+        kuaidi100: { customer: $('k100customer').value.trim(), key: $('k100key').value.trim() },
+        kdniao: { eBusinessId: $('kdniaoEid').value.trim(), appKey: $('kdniaoKey').value.trim() },
+        uapis: { apiKey: $('uapisKey').value.trim() },
+      },
+    };
+    const { data } = await api('/api/admin/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    renderStatus(data);
+    renderConfig(data);
+    toast('配置已保存');
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = '保存配置'; }
+}
+
+async function resetConfig() {
+  if (!confirm('确定清空全部运行时配置（恢复默认）吗？')) return;
+  try {
+    const { data } = await api('/api/admin/config/reset', { method: 'POST' });
+    renderStatus(data);
+    renderConfig(data);
+    toast('已重置');
+  } catch (e) { toast(e.message); }
+}
+
+async function testQuery() {
+  const num = $('testNum').value.trim();
+  if (!num) { toast('请输入测试单号'); return; }
+  const btn = $('testBtn'); btn.disabled = true; btn.textContent = '查询中…';
+  const box = $('testResult');
+  try {
+    const { data } = await api('/api/admin/test', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: num }),
+    });
+    box.classList.add('show');
+    const latest = (data.traces && data.traces[0]) || {};
+    const badge = data.isMock
+      ? '<span class="mock">【模拟数据】</span>'
+      : `<span class="ok">【${esc(PROVIDER_NAME[data.provider] || data.provider)}】</span>`;
+    box.innerHTML = `
+      <div>${badge} ${esc(data.company || '')} · ${esc(data.number)} · <span class="ok">${esc(data.stateText || '')}</span></div>
+      <div class="detail">最新：${esc(latest.time || '')} ${esc(latest.status || '')} ${esc(latest.context || '')}</div>
+      <div class="detail">共 ${(data.traces || []).length} 条轨迹</div>
+    `;
+  } catch (e) {
+    box.classList.add('show');
+    box.innerHTML = `<div><span class="err">查询失败</span></div><div class="detail">${esc(e.message)}</div>`;
+  } finally { btn.disabled = false; btn.textContent = '测试'; }
+}
+
+// 事件
+$('saveBtn').addEventListener('click', saveConfig);
+$('resetBtn').addEventListener('click', resetConfig);
+$('testBtn').addEventListener('click', testQuery);
+$('testNum').addEventListener('keydown', (e) => { if (e.key === 'Enter') testQuery(); });
+$('pwdSaveBtn').addEventListener('click', savePassword);
+$('gateBtn').addEventListener('click', async () => {
+  const pwd = $('gatePwd').value.trim();
+  if (!pwd) { $('gateErr').textContent = '请输入口令'; return; }
+  adminPwd = pwd;
+  sessionStorage.setItem('adminPwd', pwd);
+  try {
+    const { data } = await api('/api/admin/config');
+    hideGate();
+    renderStatus(data);
+    renderConfig(data);
+    renderPassword(data);
+    $('gatePwd').value = '';
+    $('gateErr').textContent = '';
+  } catch (e) {
+    sessionStorage.removeItem('adminPwd');
+    adminPwd = '';
+    $('gateErr').textContent = '口令错误，请重试';
+  }
+});
+$('gatePwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('gateBtn').click(); });
+document.querySelectorAll('#providerRadios label').forEach((el) => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('#providerRadios label').forEach((x) => x.classList.remove('active'));
+    el.classList.add('active');
+  });
+});
+
+loadConfig();
+</script>
+</body>
+</html>
